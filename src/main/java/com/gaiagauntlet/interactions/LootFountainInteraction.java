@@ -24,10 +24,12 @@ import com.hypixel.hytale.server.core.universe.world.SoundUtil;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
+import org.jspecify.annotations.NonNull;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -86,8 +88,16 @@ public final class LootFountainInteraction extends SimpleBlockInteraction {
     }
 
     @Override
-    protected void interactWithBlock(@Nonnull World world, @Nonnull CommandBuffer<EntityStore> commandBuffer, @Nonnull InteractionType type,
-            @Nonnull InteractionContext context, @Nullable ItemStack itemInHand, @Nonnull Vector3i pos, @Nonnull CooldownHandler cooldownHandler) {
+    protected void interactWithBlock(
+        @NonNull World world,
+        @NonNull CommandBuffer<EntityStore> commandBuffer,
+        @NonNull InteractionType type,
+        @NonNull InteractionContext context,
+        @Nullable ItemStack itemInHand,
+        @NonNull ChunkGrid chunkGrid,
+        @NonNull Vector3i pos,
+        @NonNull CooldownHandler cooldownHandler
+    ) {
         var chunkStore = world.getChunkStore();
         var sectionRef = chunkStore.getChunkSectionReferenceAtBlock(pos.x, pos.y, pos.z);
         if (sectionRef == null || !sectionRef.isValid()) return; // Returns if section is not loaded.
@@ -101,6 +111,8 @@ public final class LootFountainInteraction extends SimpleBlockInteraction {
         int blockId = blockSection.get(pos.x, pos.y, pos.z);
         BlockType blockType = BlockType.getAssetMap().getAsset(blockId);
         if (blockType == null) return;
+        
+        if (openState.equals(blockType.getStateForBlock(blockType))) return;
 
         var opened = blockType.getBlockForState(openState);
         if (opened == null) return;
@@ -120,8 +132,8 @@ public final class LootFountainInteraction extends SimpleBlockInteraction {
             burst(commandBuffer, origin, rotation);
             return;
         }
-        HytaleServer.SCHEDULED_EXECUTOR.schedule(() -> world.execute(() -> burst(world.getEntityStore().getStore(), origin, rotation)),
-                (long) (burstDelaySeconds * 1000), TimeUnit.MILLISECONDS);
+        HytaleServer.get().getTaskRegistry().schedule(() -> burst(world.getEntityStore().getStore(), origin, rotation),
+                (long) (burstDelaySeconds * 1000), TimeUnit.MILLISECONDS, world);
     }
 
     private void burst(@Nonnull ComponentAccessor<EntityStore> accessor, @Nonnull Vector3d origin, @Nonnull RotationTuple rotation) {
@@ -157,7 +169,7 @@ public final class LootFountainInteraction extends SimpleBlockInteraction {
     }
 
     @Override
-    protected void simulateInteractWithBlock(@Nonnull InteractionType type, @Nonnull InteractionContext context,
-            @Nullable ItemStack itemInHand, @Nonnull World world, @Nonnull Vector3i targetBlock) {
+    protected void simulateInteractWithBlock(@NonNull InteractionType type, @NonNull InteractionContext context, @org.jspecify.annotations.Nullable ItemStack itemInHand, @NonNull World world, @NonNull ChunkGrid chunkGrid, @NonNull Vector3i targetBlock) {
+
     }
 }
